@@ -21,3 +21,24 @@ FROM            dbo.Lainaaja
 GO
 ```
 
+``` -- Näkymä, joka näyttää lainassa olevien laitteiden ja niiden lainaajien tiedot
+
+USE [Laite2]
+GO
+
+/****** Object:  View [dbo].[Lainassa olevat laitteet]    Script Date: 22.8.2024 9.44.12 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[Lainassa olevat laitteet]
+AS
+SELECT        dbo.Laite.Laitetyyppi, dbo.Laite.Nimi, dbo.Lainaus.Lainauspaiva, dbo.Lainaaja.Sukunimi, dbo.Lainaaja.Etunimi, dbo.Lainaaja.Ryhma, dbo.Lainaus.Palautuaspaiva
+FROM            dbo.Lainaus INNER JOIN
+                         dbo.Laite ON dbo.Lainaus.LaiteID = dbo.Laite.LaiteID INNER JOIN
+                         dbo.Lainaaja ON dbo.Lainaus.LainaajaID = dbo.Lainaaja.LainaajaID
+WHERE        (dbo.Lainaus.Palautuaspaiva IS NULL)
+GO
+```
