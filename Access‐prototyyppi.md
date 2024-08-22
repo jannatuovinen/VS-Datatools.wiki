@@ -42,3 +42,15 @@ FROM            dbo.Lainaus INNER JOIN
 WHERE        (dbo.Lainaus.Palautuaspaiva IS NULL)
 GO
 ```
+Sovellusta varten tarvitaan seuraavat näkymät
+* Lainassa olevat laitteet: lainauspäivä on määritelty, palautuspäivä puuttuu
+* Vapaat laitteet, ei lainauspäivää, joka olisi tänään tai tulevaisuudessa ja palautuspäivä kirjaamatta
+* Laitteet, joista varaus nyt tai tulevaisuudessa
+* Laitteet, jotka ovat lainassa tai niistä on varaus tälle päivälle eli onko laite tänään varattuna
+* Laitteet, jotka ovat tänään vapaana
+* Laitteet, jotka ovat vapaana halutulla aikavälillä
+
+NULL-arvot, suurempi tai yhtäsuuri, joukko-opillinen erotus (EXCEPT)
+
+
+
