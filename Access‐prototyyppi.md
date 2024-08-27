@@ -3,23 +3,35 @@ Silloin, kun halutaan nopeasti näyttää asiakkaalle sovelluksen toimintaa, teh
 
 # SQL Server näkymät
 Käyttöliittymässä tarvitaan usein useammasta taulusta saatavia tietoja tai joudutaan yhdistämään eri sarakkeiden tietoja. Luomalla näkymiä tietokantapalvelimille saadaan tarvittavat tiedot. Seuraavassa esimerkissä luodaan näkymä, jolla yhdistetään sukunimi ja etunimi yhdeksi tiedoksi Access:n yhdistelmäruutua (combo box) varten.
+
 ```sql 
 USE [Laite2]
 GO
 
-/****** Object:  View [dbo].[Lainaajat]    Script Date: 20/08/2024 9.53.56 ******/
+/****** Object:  View [dbo].[LainaajaLista]    Script Date: 20/08/2024 9.53.56 ******/
 SET ANSI_NULLS ON
 GO
 
 SET QUOTED_IDENTIFIER ON
 GO
 
-CREATE VIEW [dbo].[Lainaajat]
+CREATE VIEW [dbo].[LainaajaLista]
 AS
 SELECT        TOP (100) PERCENT LainaajaID, Sukunimi + ' ' + Etunimi AS Kokonimi
 FROM            dbo.Lainaaja
 GO
 ```
+Näkymää hyödynntetään seuraavassa lomakeessa:
+
+Sovellusta varten tarvitaan seuraavat näkymät
+
+Lainassa olevat laitteet: lainauspäivä on määritelty, palautuspäivä puuttuu
+Vapaat laitteet, ei lainauspäivää, joka olisi tänään tai tulevaisuudessa ja palautuspäivä kirjaamatta
+Laitteet, joista varaus nyt tai tulevaisuudessa
+Laitteet, jotka ovat lainassa tai niistä on varaus tälle päivälle eli onko laite tänään varattuja
+Laitteet, jotka ovat tänään vapaana
+Laitteet, jotka ovat vapaana halutulla aikavälillä
+💡 NULL-arvot, suurempi tai yhtäsuuri, joukko-opillinen erotus (EXCEPT)
 
 ``` -- Näkymä, joka näyttää lainassa olevien laitteiden ja niiden lainaajien tiedot
 
@@ -42,15 +54,6 @@ FROM            dbo.Lainaus INNER JOIN
 WHERE        (dbo.Lainaus.Palautuaspaiva IS NULL)
 GO
 ```
-Sovellusta varten tarvitaan seuraavat näkymät
-* Lainassa olevat laitteet: lainauspäivä on määritelty, palautuspäivä puuttuu
-* Vapaat laitteet, ei lainauspäivää, joka olisi tänään tai tulevaisuudessa ja palautuspäivä kirjaamatta
-* Laitteet, joista varaus nyt tai tulevaisuudessa
-* Laitteet, jotka ovat lainassa tai niistä on varaus tälle päivälle eli onko laite tänään varattuna
-* Laitteet, jotka ovat tänään vapaana
-* Laitteet, jotka ovat vapaana halutulla aikavälillä
-
-NULL-arvot, suurempi tai yhtäsuuri, joukko-opillinen erotus (EXCEPT)
 
 ## Aktiiviset varaukset
 
@@ -79,7 +82,135 @@ Näkymä näyttää varauksen tiedot, mikäli varaus päättyy tulevaisuudessa t
 
 ## Listat laitetunnuksista
 Varattujen ja lainassa olevien laitteiden selvittämiseksi tietokantaan on luotu seuraavat näkymät
+
 * IDListaLainassa, joka antaa listana palauttamattomien laitteiden ID:t
 * IDListaVarausTanaan, joka listaa laitteet, joilla on varaus kuluvana päivänä
-* IDListaEiVapaaTanaan on unioni kahdesta edellisestä näkymästä. Listaa ID: skeä lainassa olevista, että varatuista laitteista.
-* IDListaVapaatLaitteetTanaan on
+* IDListaEiVapaaTanaan on unioni kahdesta edellisestä näkymästä. Listaa ID: sekä lainassa olevista että varatuista laitteista
+* IDListaVapaatLaitteetTanaan on lista kuluvana päivänä lainattavissa olevien laitteiden tunnuksista. Se on toteutettu joukko-opillisena erotuksena
+
+```
+USE [Laite]
+GO
+
+/****** Object:  View [dbo].[IDListaLainassa]    Script Date: 22.8.2024 13.24.47 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[IDListaLainassa]
+AS
+SELECT        LaiteID
+FROM            dbo.Lainaus
+WHERE        (Palautuaspaiva IS NULL)
+GO
+
+```
+
+```
+USE [Laite]
+GO
+
+/****** Object:  View [dbo].[IDListaVarausTanaan]    Script Date: 22.8.2024 13.36.14 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[IDListaVarausTanaan]
+AS
+SELECT        LaiteID
+FROM            dbo.Varaus
+WHERE        (Paattyy >= GETDATE()) AND (Alkaa <= GETDATE())
+GO
+
+```
+
+```
+
+USE [Laite]
+GO
+
+/****** Object:  View [dbo].[IDListaEiVapaaTanaan]    Script Date: 22.8.2024 13.38.03 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[IDListaEiVapaaTanaan]
+AS
+SELECT        dbo.IDListaLainassa.LaiteID
+FROM            dbo.IDListaLainassa 
+                       UNION
+SELECT dbo.IDListaVarausTanaan.LaiteID
+FROM dbo.IDListaVarausTanaan
+GO
+
+```
+
+```
+
+USE [Laite]
+GO
+
+/****** Object:  View [dbo].[IDListaVapaatLaitteetTanaan]    Script Date: 22.8.2024 13.40.18 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[IDListaVapaatLaitteetTanaan]
+AS
+SELECT        dbo.Laite.LaiteID
+FROM            dbo.Laite
+EXCEPT
+SELECT dbo.IDListaEiVapaaTanaan.LaiteID
+FROM dbo.IDListaEiVapaaTanaan
+GO
+
+```
+
+Joukko-opillisen erotuksen sijaan olisi voinut myös käyttää listaehtoa:
+
+```
+
+-- Esimerkki listan käyttämisestä kyselyn ehtona
+USE Laite
+GO
+
+SELECT * 
+FROM dbo.Laite
+WHERE LaiteID NOT IN (SELECT dbo.IDListaEiVapaaTanaan.LaiteID FROM dbo.IDListaEiVapaaTanaan)
+
+```
+
+Esimerkissä näytetään laitteen kaikki tiedot. Jos halutaan pelkät ID:t, muutetaan tähden tilalle dbo.Laite.LaiteID.
+
+Joukko-opin avulla tuotetusta vapaiden laitteiden ID-listanäkymää käytetään lopuksi Laitevalinta-yhdistelmäruudun tietolähteenä luomalla seuraava näkymä:
+
+```
+
+USE [Laite]
+GO
+
+/****** Object:  View [dbo].[LaiteValintaVapaaTanaan]    Script Date: 22.8.2024 14.09.01 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[LaiteValintaVapaaTanaan]
+AS
+SELECT        dbo.Laite.LaiteID, dbo.Laite.Laitetyyppi, dbo.Laite.Nimi, dbo.Laite.Lisatieto
+FROM            dbo.Laite INNER JOIN
+                         dbo.IDListaVapaatLaitteetTanaan ON dbo.Laite.LaiteID = dbo.IDListaVapaatLaitteetTanaan.LaiteID
+GO
+
+```
+
+Tämän näkymän avulla on toteutettu lomake Uusi Lainauslomake joka antaa ottaa lainaan vain vapaana olevia laitteita:
